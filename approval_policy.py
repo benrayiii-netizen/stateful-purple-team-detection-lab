@@ -12,9 +12,16 @@ def load_authorized_uids(file_path):
             f"Reviewer policy missing or inaccessible: {path}"
         )
 
-    if path.stat().st_uid != 0:
+    metadata = path.stat()
+
+    if metadata.st_uid != 0:
         raise PermissionError(
             f"Reviewer policy owner must be root: {path}"
+        )
+
+    if metadata.st_mode & 0o022:
+        raise PermissionError(
+            f"Reviewer policy has unsafe permissions: {path}"
         )
 
     raise PermissionError(

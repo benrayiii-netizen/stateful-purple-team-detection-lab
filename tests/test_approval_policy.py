@@ -38,3 +38,42 @@ def test_user_owned_policy_is_rejected(tmp_path):
         PermissionError, match="owner"
     ):
         load_authorized_uids(policy)
+
+
+def test_unsafe_policy_permissions_are_rejected(
+    tmp_path, monkeypatch
+):
+    """Reject a root-owned policy writable by others."""
+    import json
+    import os
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    policy = tmp_path / "reviewers.json"
+
+    policy.write_text(
+        json.dumps({"authorized_uids": [1000]}),
+        encoding="utf-8",
+    )
+
+    policy.chmod(0o666)
+
+    original_stat = Path.stat
+
+    def simulated_stat(self, *args, **kwargs):
+        result = original_stat(self, *args, **kwargs)
+
+        if self == policy:
+            return SimpleNamespace(
+                st_uid=0,
+                st_mode=result.st_mode,
+            )
+
+        return result
+
+    monkeypatch.setattr(Path, "stat", simulated_stat)
+
+    with pytest.raises(
+        PermissionError, match="permissions"
+    ):
+        load_authorized_uids(policy)
